@@ -43,6 +43,21 @@ def format_tasks(data):
     return "\n".join(f"{t['id']}. [{'x' if t['done'] else ' '}] {t['title']}" for t in data["tasks"])
 
 
+def find_task(data, task_id):
+    for task in data["tasks"]:
+        if task["id"] == task_id:
+            return task
+    raise ValueError(f"Завдання з ID {task_id} не знайдено")
+
+
+def complete_task(data, task_id):
+    find_task(data, task_id)["done"] = True
+
+
+def delete_task(data, task_id):
+    data["tasks"].remove(find_task(data, task_id))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="StudyTasks — менеджер завдань")
     parser.add_argument("--file", type=Path, default=Path("tasks.json"), help="JSON-файл даних")
@@ -50,6 +65,9 @@ def main(argv=None):
     add = commands.add_parser("add", help="Додати завдання")
     add.add_argument("title")
     commands.add_parser("list", help="Переглянути список")
+    for name in ("complete", "delete"):
+        sub = commands.add_parser(name, help="Змінити статус" if name == "complete" else "Видалити завдання")
+        sub.add_argument("id", type=int)
     args = parser.parse_args(argv)
     try:
         data = load(args.file)
@@ -59,6 +77,14 @@ def main(argv=None):
             print(f"Додано завдання з ID {task['id']}.")
         elif args.command == "list":
             print(format_tasks(data))
+        elif args.command == "complete":
+            complete_task(data, args.id)
+            save(args.file, data)
+            print(f"Завдання {args.id} виконано.")
+        elif args.command == "delete":
+            delete_task(data, args.id)
+            save(args.file, data)
+            print(f"Завдання {args.id} видалено.")
     except (OSError, ValueError) as error:
         print(f"Помилка: {error}", file=sys.stderr)
         return 1
